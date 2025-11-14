@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureVC - Secure Video Call</title>
+
+    <!-- Favicon and PWA Manifest links -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon.png">
+    <link rel="apple-touch-icon" href="/favicon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#ffffff">
+    
+    <!-- Google Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,1,0" />
+
+    <style>
+        /* --- Base & Reset --- */
+        :root {
+            --bg-primary: #17181a;
+            --bg-secondary: #202225;
+            --bg-tertiary: #2c2f33;
+            --bg-code: #101214;
+            --bg-hover: #35383c;
+            --text-primary: #f0f2f5;
+            --text-secondary: #a8b3cf;
+            --text-active: #82aaff;
+            --border-color: #3a3d42;
+            --error-color: #ff5252;
+            --font-family: 'Inter', sans-serif;
+            --font-family-code: 'Roboto Mono', monospace;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; overflow: hidden; background-color: var(--bg-primary); color: var(--text-primary); font-family: var(--font-family); font-size: 16px; }
+        button { background: none; border: none; cursor: pointer; color: inherit; font-family: inherit; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; font-size: 24px; color: var(--text-primary); user-select: none; vertical-align: middle; }
+        *:focus-visible { outline: 2px solid var(--text-active); outline-offset: 2px; border-radius: 4px; }
+        .hidden { display: none !important; }
+
+        /* --- Main Layout --- */
+        .app-container, .main-wrapper { width: 100%; height: 100%; display: flex; flex-direction: column; }
+        .content-wrapper { flex-grow: 1; display: flex; align-items: center; justify-content: center; padding: 16px; }
+
+        /* --- Room Controls Screen --- */
+        .profile-card { background-color: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; padding: 32px; width: 100%; max-width: 450px; }
+        .home-header { text-align: center; margin-bottom: 32px; }
+        .home-header h1 { font-size: 2rem; margin-bottom: 8px; }
+        .home-header p { font-size: 1rem; color: var(--text-secondary); }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; font-size: 0.9rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 8px; }
+        .form-group input { width: 100%; background-color: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; font-size: 1rem; color: var(--text-primary); outline: none; transition: border-color 0.2s; }
+        .form-group input:focus { border-color: var(--text-active); }
+        .btn { padding: 12px 20px; font-weight: 600; border-radius: 8px; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-primary { background-color: var(--text-active); color: var(--bg-primary); }
+        .btn-secondary { background: none; border: 1px solid var(--border-color); color: var(--text-primary); }
+        .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+        .btn-secondary:hover:not(:disabled) { background-color: var(--bg-hover); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-full { width: 100%; }
+        .auth-divider { display: flex; align-items: center; text-align: center; color: var(--text-secondary); font-size: 0.8rem; margin: 24px 0; }
+        .auth-divider::before, .auth-divider::after { content: ''; flex: 1; border-bottom: 1px solid var(--border-color); }
+        .auth-divider:not(:empty)::before { margin-right: .5em; }
+        .auth-divider:not(:empty)::after { margin-left: .5em; }
+
+        /* --- Video Call Screen --- */
+        #video-call-screen { width: 100%; height: 100%; position: relative; background-color: var(--bg-code); }
+        .video-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .remote-video-container, .local-video-container { width: 100%; height: 100%; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        .local-video-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 25%;
+            max-width: 220px;
+            height: auto;
+            aspect-ratio: 9 / 16;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            cursor: move;
+            z-index: 10;
+        }
+        .local-video-container video { transform: scaleX(-1); } /* Mirror local video */
+
+        /* --- Call Actions & Info --- */
+        .call-actions-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 20;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 100%);
+        }
+        .room-info {
+            background-color: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(5px);
+            color: var(--text-secondary);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        .room-info code {
+            font-family: var(--font-family-code);
+            color: var(--text-primary);
+        }
+        .spacer { width: 80px; } /* To balance the flexbox layout */
+
+        .btn-hangup {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background-color: var(--error-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s;
+        }
+        .btn-hangup:hover { background-color: #ff2e2e; }
+        .btn-hangup .material-symbols-outlined { font-size: 32px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <main class="main-wrapper">
+            <!-- Room Selection Screen -->
+            <div id="room-controls" class="content-wrapper">
+                <div class="profile-card">
+                    <div class="home-header">
+                        <h1>Secure Video Call</h1>
+                        <p>Create a room or join with a 4-digit code.</p>
+                    </div>
+                    
+                    <div class="create-room-section">
+                        <button id="createRoomBtn" class="btn btn-primary btn-full">
+                            <span class="material-symbols-outlined">video_call</span> Create New Room
+                        </button>
+                    </div>
+
+                    <div class="auth-divider">OR</div>
+                    
+                    <div class="join-room-section">
+                        <div class="form-group">
+                            <label for="roomIdInput">Join with Room Code</label>
+                            <input type="text" id="roomIdInput" placeholder="Enter 4-digit code">
+                        </div>
+                        <button id="joinRoomBtn" class="btn btn-secondary btn-full">
+                            <span class="material-symbols-outlined">meeting_room</span> Join Room
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Video Call Screen -->
+            <div id="video-call-screen" class="hidden">
+                <div class="video-container">
+                    <!-- Remote Video (Fullscreen Background) -->
+                    <div class="remote-video-container">
+                        <video id="remoteVideo" autoplay playsinline></video>
+                    </div>
+
+                    <!-- Local Video (Picture-in-Picture, Draggable) -->
+                    <div id="local-video-container" class="local-video-container">
+                        <video id="localVideo" muted autoplay playsinline></video>
+                    </div>
+                </div>
+
+                <!-- Call Actions & Info -->
+                <div class="call-actions-container">
+                    <div class="room-info">
+                        Room Code: <code id="currentRoomId"></code>
+                    </div>
+                    <button id="hangupBtn" class="btn-hangup">
+                        <span class="material-symbols-outlined">call_end</span>
+                    </button>
+                    <div class="spacer"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <script>
+        // --- IMPORTANT: Firebase Configuration ---
+        // TODO: Replace the following with your own Firebase project's configuration
+        const firebaseConfig = {
+  apiKey: "AIzaSyCRsnVjim97dV4CK9tunmrSeWYGjltwEh4",
+  authDomain: "instact-5ce80.firebaseapp.com",
+  databaseURL: "https://instact-5ce80-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "instact-5ce80",
+  storageBucket: "instact-5ce80.firebasestorage.app",
+  messagingSenderId: "32031411277",
+  appId: "1:32031411277:web:25eab6a5737df431cc6004"
+};
+
+        // Initialize Firebase
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.firestore();
+
+        // --- JavaScript Logic ---
+        
+        // UI Elements
+        const createRoomBtn = document.getElementById('createRoomBtn');
+        const joinRoomBtn = document.getElementById('joinRoomBtn');
+        const roomIdInput = document.getElementById('roomIdInput');
+        const hangupBtn = document.getElementById('hangupBtn');
+        const currentRoomIdSpan = document.getElementById('currentRoomId');
+        const localVideo = document.getElementById('localVideo');
+        const remoteVideo = document.getElementById('remoteVideo');
+
+        // Containers
+        const roomControlsContainer = document.getElementById('room-controls');
+        const videoCallScreen = document.getElementById('video-call-screen');
+        const localVideoContainer = document.getElementById('local-video-container');
+
+        // WebRTC and Firebase variables
+        let peerConnection;
+        let localStream;
+        let remoteStream;
+        let roomId;
+        let roomRef;
+        let callerCandidatesCollection;
+        let calleeCandidatesCollection;
+
+        // STUN servers configuration
+        const configuration = {
+            iceServers: [{ urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }],
+            iceCandidatePoolSize: 10,
+        };
+
+        async function setupWebRTC() {
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                remoteStream = new MediaStream();
+
+                localVideo.srcObject = localStream;
+                remoteVideo.srcObject = remoteStream;
+
+                roomControlsContainer.classList.add('hidden');
+                videoCallScreen.classList.remove('hidden');
+
+            } catch (error) {
+                console.error("Error accessing media devices.", error);
+                alert("Could not access camera and microphone. Please check permissions.");
+            }
+        }
+
+        createRoomBtn.onclick = async () => {
+            await setupWebRTC();
+            createRoomBtn.disabled = true;
+            joinRoomBtn.disabled = true;
+
+            roomId = generateRoomId();
+            currentRoomIdSpan.textContent = roomId;
+            
+            roomRef = db.collection('rooms').doc(roomId);
+            callerCandidatesCollection = roomRef.collection('callerCandidates');
+            calleeCandidatesCollection = roomRef.collection('calleeCandidates');
+
+            peerConnection = new RTCPeerConnection(configuration);
+            registerPeerConnectionListeners();
+
+            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+            peerConnection.addEventListener('icecandidate', event => {
+                if (event.candidate) callerCandidatesCollection.add(event.candidate.toJSON());
+            });
+
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+            await roomRef.set({ offer: { type: offer.type, sdp: offer.sdp } });
+
+            roomRef.onSnapshot(async snapshot => {
+                const data = snapshot.data();
+                if (!peerConnection.currentRemoteDescription && data && data.answer) {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+                }
+            });
+
+            calleeCandidatesCollection.onSnapshot(snapshot => {
+                snapshot.docChanges().forEach(async change => {
+                    if (change.type === 'added') {
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                    }
+                });
+            });
+        };
+
+        joinRoomBtn.onclick = async () => {
+            const enteredRoomId = roomIdInput.value.trim();
+            const roomIdPattern = /^\d{4}$/; // Regex to validate 4 digits
+            
+            if (!enteredRoomId || !roomIdPattern.test(enteredRoomId)) {
+                return alert('Please enter a valid 4-digit Room Code.');
+            }
+            
+            roomId = enteredRoomId;
+            await setupWebRTC();
+            joinRoomBtn.disabled = true;
+            createRoomBtn.disabled = true;
+            currentRoomIdSpan.textContent = roomId;
+            
+            roomRef = db.collection('rooms').doc(roomId);
+            callerCandidatesCollection = roomRef.collection('callerCandidates');
+            calleeCandidatesCollection = roomRef.collection('calleeCandidates');
+
+            const roomSnapshot = await roomRef.get();
+            if (!roomSnapshot.exists) {
+                alert('Room does not exist!');
+                return location.reload();
+            }
+
+            peerConnection = new RTCPeerConnection(configuration);
+            registerPeerConnectionListeners();
+
+            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+            
+            peerConnection.addEventListener('icecandidate', event => {
+                if (event.candidate) calleeCandidatesCollection.add(event.candidate.toJSON());
+            });
+
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(roomSnapshot.data().offer));
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+            await roomRef.update({ answer: { type: answer.type, sdp: answer.sdp } });
+
+            callerCandidatesCollection.onSnapshot(snapshot => {
+                snapshot.docChanges().forEach(async change => {
+                    if (change.type === 'added') {
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+                    }
+                });
+            });
+        };
+
+        hangupBtn.onclick = async () => {
+            if (peerConnection) peerConnection.close();
+            if (localStream) localStream.getTracks().forEach(track => track.stop());
+            if (roomId) {
+                const roomRef = db.collection('rooms').doc(roomId);
+                const calleeCandidates = await roomRef.collection('calleeCandidates').get();
+                calleeCandidates.forEach(async candidate => await candidate.ref.delete());
+                const callerCandidates = await roomRef.collection('callerCandidates').get();
+                callerCandidates.forEach(async candidate => await candidate.ref.delete());
+                await roomRef.delete();
+            }
+            location.reload();
+        };
+
+        function registerPeerConnectionListeners() {
+            peerConnection.addEventListener('track', event => {
+                event.streams[0].getTracks().forEach(track => remoteStream.addTrack(track));
+            });
+            peerConnection.addEventListener('connectionstatechange', () => {
+                console.log(`Connection state change: ${peerConnection.connectionState}`);
+            });
+        }
+
+        // --- NEW: Generate a 4-digit code ---
+        function generateRoomId() {
+            // Generate a random number between 1000 and 9999
+            return Math.floor(1000 + Math.random() * 9000).toString();
+        }
+
+        // --- Draggable PiP Window Logic ---
+        let isDragging = false;
+        let offsetX, offsetY;
+
+        const dragElement = (elmnt) => {
+            const onMouseDown = (e) => {
+                e.preventDefault();
+                isDragging = true;
+                
+                const event = e.type === 'touchstart' ? e.touches[0] : e;
+                
+                offsetX = event.clientX - elmnt.offsetLeft;
+                offsetY = event.clientY - elmnt.offsetTop;
+
+                document.addEventListener('mouseup', onMouseUp);
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('touchend', onMouseUp);
+                document.addEventListener('touchmove', onMouseMove);
+            };
+            
+            const onMouseUp = () => {
+                isDragging = false;
+                document.removeEventListener('mouseup', onMouseUp);
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('touchend', onMouseUp);
+                document.removeEventListener('touchmove', onMouseMove);
+            };
+
+            const onMouseMove = (e) => {
+                if (!isDragging) return;
+                
+                const event = e.type === 'touchmove' ? e.touches[0] : e;
+                
+                let newLeft = event.clientX - offsetX;
+                let newTop = event.clientY - offsetY;
+
+                const parentRect = elmnt.parentElement.getBoundingClientRect();
+                const elmntRect = elmnt.getBoundingClientRect();
+
+                if (newLeft < 0) newLeft = 0;
+                if (newTop < 0) newTop = 0;
+                if (newLeft + elmntRect.width > parentRect.width) newLeft = parentRect.width - elmntRect.width;
+                if (newTop + elmntRect.height > parentRect.height) newTop = parentRect.height - elmntRect.height;
+                
+                elmnt.style.left = `${newLeft}px`;
+                elmnt.style.top = `${newTop}px`;
+                elmnt.style.right = 'auto'; 
+                elmnt.style.bottom = 'auto'; 
+            };
+            
+            elmnt.addEventListener('mousedown', onMouseDown);
+            elmnt.addEventListener('touchstart', onMouseDown);
+        };
+
+        dragElement(localVideoContainer);
+    </script>
+
+</body>
+</html>
